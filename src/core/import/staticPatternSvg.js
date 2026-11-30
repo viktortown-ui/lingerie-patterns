@@ -1,3 +1,5 @@
+import { EXPERIMENTAL_EXPORT_CODE, EXPERIMENTAL_EXPORT_WARNING } from "../export/exportSafety.js";
+
 const MIN_GEOMETRY_SPAN = 0.000001;
 const MIN_MILLIMETERS_PER_UNIT = 0.000001;
 const MAX_MILLIMETERS_PER_UNIT = 1_000_000;
@@ -72,7 +74,7 @@ function escapeXml(value) {
     .replace(/'/g, "&apos;");
 }
 
-export function serializeStaticPatternSvg(geometry) {
+export function serializeStaticPatternSvg(geometry, { experimental = false } = {}) {
   if (!geometry || !Array.isArray(geometry.entities) || !geometry.entities.length) {
     throw new TypeError("Static pattern contains no drawable entities.");
   }
@@ -99,6 +101,10 @@ export function serializeStaticPatternSvg(geometry) {
   });
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
+    ...(experimental ? [
+      `<!-- LEKALO_EXPORT_WARNING_CODE=${EXPERIMENTAL_EXPORT_CODE} -->`,
+      `<!-- ${EXPERIMENTAL_EXPORT_WARNING} -->`,
+    ] : []),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${width} ${height}"${physicalSize}>`,
     ...paths,
     "</svg>",

@@ -15,6 +15,8 @@ import {
   TemplateValidationError,
 } from "../src/core/templates/index.js";
 import { modules } from "../src/patterns/index.js";
+import { BUILT_IN_STYLES } from "../src/core/templates/builtInStyles.js";
+import { dxfExport } from "../src/core/export/dxfExport.js";
 
 const resolveModule = (id) => modules.find((module) => module.id === id);
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -22,6 +24,20 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 function expectCode(code) {
   return (error) => error instanceof TemplateValidationError && error.code === code;
 }
+
+test("the complete catalog drafts and exports every style with private measurements kept separate", () => {
+  assert.equal(new Set(BUILT_IN_STYLES.map(({ id }) => id)).size, 23);
+  assert.deepEqual(new Set(BUILT_IN_STYLES.map(({ moduleId }) => moduleId)), new Set(modules.map(({ id }) => id)));
+  for (const style of BUILT_IN_STYLES) {
+    const module = resolveModule(style.moduleId);
+    const settings = resolveTemplateSettings(style, module);
+    assert.equal(style.status, module.status);
+    assert.equal(Object.hasOwn(settings, "measurements"), false);
+    const draft = module.draft(module.schema.defaults, settings.options, settings.adjustments);
+    assert.ok(draft.panels.length, style.id);
+    assert.doesNotThrow(() => dxfExport(draft), style.id);
+  }
+});
 
 class MemoryStorage {
   constructor() {

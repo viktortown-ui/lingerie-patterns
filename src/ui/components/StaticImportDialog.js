@@ -9,10 +9,6 @@ function field(label, control, helper = "") {
   return wrapper;
 }
 
-function displayFileName(name) {
-  return String(name || "pattern.svg").replace(/\.svg$/iu, "").trim().slice(0, 120) || "SVG pattern";
-}
-
 export function StaticImportDialog({ language, onSave }) {
   const dialog = createEl("dialog", {
     className: "library-dialog",
@@ -23,20 +19,14 @@ export function StaticImportDialog({ language, onSave }) {
   });
   const form = createEl("form", { className: "library-dialog-card", attrs: { method: "dialog" } });
   const heading = createEl("div", { className: "library-dialog-heading" });
+  const description = createEl("p", { attrs: { id: "static-import-dialog-description" } });
   heading.append(
     createEl("span", { className: "eyebrow", text: copy(language, "БЕЗОПАСНЫЙ ИМПОРТ", "SAFE IMPORT") }),
     createEl("h2", {
-      text: copy(language, "Добавить статическое SVG-лекало", "Add a static SVG pattern"),
+      text: copy(language, "Добавить своё лекало", "Add your pattern"),
       attrs: { id: "static-import-dialog-title" },
     }),
-    createEl("p", {
-      attrs: { id: "static-import-dialog-description" },
-      text: copy(
-        language,
-        "Приложение уже удалило исходную разметку и оставило только проверенные линии. Импорт не создаёт формулы, размеры или градацию.",
-        "The original markup has already been discarded, leaving only validated geometry. Import does not create formulas, sizes, or grading.",
-      ),
-    }),
+    description,
   );
 
   const importSummary = createEl("div", { className: "import-summary" });
@@ -138,7 +128,7 @@ export function StaticImportDialog({ language, onSave }) {
       pending = null;
       saved = true;
     } catch (error) {
-      status.textContent = error?.message || copy(language, "Не удалось сохранить SVG-лекало.", "Could not save the SVG pattern.");
+      status.textContent = error?.message || copy(language, "Не удалось сохранить лекало.", "Could not save the pattern.");
     } finally {
       setSaving(false);
       if (saved) close();
@@ -153,7 +143,22 @@ export function StaticImportDialog({ language, onSave }) {
       pending = { file, geometry };
       form.reset();
       status.textContent = "";
-      nameInput.value = displayFileName(file?.name);
+      const isDxf = geometry?.source?.mediaType === "application/dxf";
+      const experimental = geometry?.source?.experimental === true;
+      const sourceName = file?.name || (isDxf ? "pattern.dxf" : "pattern.svg");
+      nameInput.value = sourceName.replace(/\.(svg|dxf)$/iu, "").trim().slice(0, 120)
+        || copy(language, "Моё лекало", "My pattern");
+      description.textContent = isDxf
+        ? copy(
+          language,
+          "Сохраняются контуры и линии в исходном масштабе. Текст и точечные надсечки остаются в оригинальном DXF. Лекало фиксированное, по меркам не пересчитывается.",
+          "Contours and lines retain their original scale. Text and point notches remain in the original DXF. The pattern is fixed and does not adapt to measurements.",
+        )
+        : copy(
+          language,
+          "В библиотеку сохраняются проверенные линии SVG. Лекало фиксированное, по меркам не пересчитывается.",
+          "The library keeps validated SVG paths. The pattern is fixed and does not adapt to measurements.",
+        );
       licenseSelect.value = "private";
       importSummary.replaceChildren();
       const millimetersPerUnit = geometry?.calibration?.millimetersPerUnit;
@@ -163,7 +168,7 @@ export function StaticImportDialog({ language, onSave }) {
         && millimetersPerUnit >= 1e-6
         && millimetersPerUnit <= 1e6;
       [
-        [copy(language, "Файл", "File"), file?.name || "pattern.svg"],
+        [copy(language, "Файл", "File"), sourceName],
         [copy(language, "Контуры", "Entities"), String(geometry?.statistics?.entityCount ?? geometry?.entities?.length ?? 0)],
         [copy(language, "Команды линий", "Path commands"), String(geometry?.statistics?.pathCommandCount ?? 0)],
         [
@@ -177,7 +182,12 @@ export function StaticImportDialog({ language, onSave }) {
         item.append(createEl("span", { text: label }), createEl("strong", { text: value }));
         importSummary.appendChild(item);
       });
-      importSummary.classList.toggle("has-warning", !calibrationKnown);
+      if (experimental) {
+        importSummary.appendChild(createEl("div", {
+          text: copy(language, "Экспериментальная выкройка. Только для макета.", "Experimental pattern. Toile only."),
+        }));
+      }
+      importSummary.classList.toggle("has-warning", !calibrationKnown || experimental);
       dialog.showModal();
       window.setTimeout(() => nameInput.focus(), 0);
       return true;

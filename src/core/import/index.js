@@ -9,3 +9,4 @@ export {
   readStaticSvgFile,
   StaticSvgImportError,
 } from "./staticSvg.js";
+export { readStaticDxfFile, StaticDxfImportError } from "./staticDxf.js";

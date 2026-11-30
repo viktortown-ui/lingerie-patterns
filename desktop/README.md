@@ -21,6 +21,22 @@ The script:
 
 Generated packages and the NuGet cache are intentionally excluded from Git. Tagged builds can also be produced by `.github/workflows/desktop-package.yml`.
 
+To turn the verified portable bundle into a per-user Windows installer:
+
+```powershell
+.\desktop\Build-Installer.ps1
+```
+
+The script embeds the ZIP after checking its checksum and version, then tests
+installation, an update, and removal in an isolated folder and registry key.
+It writes `LEKALO-Pattern-Studio-<version>-win-x64-Setup.exe` and its SHA-256
+alongside the portable ZIP. Double-click Setup to install or update without
+administrator access. Setup writes the program to
+`%LOCALAPPDATA%\Programs\LEKALO` and adds Start menu and desktop shortcuts.
+Remove the program from **Settings → Apps → Installed apps → ЛЕКАЛО**.
+Installation, updating and removal preserve the existing profile under
+`%LOCALAPPDATA%\Lekalo\WebView2`. Close LEKALO before updating or removing it.
+
 ## Runtime design
 
 - Local files are exposed only to `https://lekalo-app.example` through WebView2 virtual-host mapping with `DenyCors` access.
@@ -34,4 +50,4 @@ The host follows Microsoft's guidance for [local WebView2 content](https://learn
 
 ## Distribution boundary
 
-The portable preview is unsigned. Windows SmartScreen may therefore ask the tester to confirm the first launch. A broadly distributed installer requires a code-signing certificate and clean-Windows VM verification; no certificate or trust warning is bypassed by this project.
+The portable preview and installer are unsigned. Windows SmartScreen may therefore ask the tester to confirm the first launch. Both use the installed Microsoft Edge WebView2 Runtime.

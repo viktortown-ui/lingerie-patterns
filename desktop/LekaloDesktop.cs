@@ -19,9 +19,9 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("ЛЕКАЛО — Pattern Studio")]
 [assembly: AssemblyCompany("LEKALO Open Source")]
 [assembly: AssemblyCopyright("Copyright © 2026 LEKALO contributors")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
-[assembly: AssemblyInformationalVersion("1.4.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyInformationalVersion("1.5.0")]
 
 namespace Lekalo.PatternStudio.Desktop
 {
@@ -500,8 +500,8 @@ namespace Lekalo.PatternStudio.Desktop
                                    String.Equals(origin, AppOrigin, StringComparison.OrdinalIgnoreCase) &&
                                    title.IndexOf("ЛЕКАЛО", StringComparison.OrdinalIgnoreCase) >= 0 &&
                                    appChildren > 0 &&
-                                   modelCards >= 4 &&
-                                   presetCards >= 5 &&
+                                   modelCards >= 6 &&
+                                   presetCards >= 8 &&
                                    helpButtons >= 1 &&
                                    helpDialogOpen &&
                                    helpTopicButtons >= 9 &&
@@ -656,6 +656,7 @@ namespace Lekalo.PatternStudio.Desktop
             string extension = Path.GetExtension(fileName).ToLowerInvariant();
             if (extension == ".pdf") return "PDF (*.pdf)|*.pdf|Все файлы (*.*)|*.*";
             if (extension == ".svg") return "SVG (*.svg)|*.svg|Все файлы (*.*)|*.*";
+            if (extension == ".dxf") return "DXF (*.dxf)|*.dxf|Все файлы (*.*)|*.*";
             if (extension == ".dxf") return "DXF (*.dxf)|*.dxf|Все файлы (*.*)|*.*";
             if (extension == ".zip") return "ZIP (*.zip)|*.zip|Все файлы (*.*)|*.*";
             if (extension == ".json") return "JSON (*.json)|*.json|Все файлы (*.*)|*.*";

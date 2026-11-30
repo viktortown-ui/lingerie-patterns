@@ -36,7 +36,11 @@ jobs:
         shell: powershell
         run: .\desktop\Build-Desktop.ps1
 
-      - name: Upload portable package as a workflow artifact
+      - name: Build and verify Windows installer
+        shell: powershell
+        run: .\desktop\Build-Installer.ps1
+
+      - name: Upload Windows packages as a workflow artifact
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
@@ -44,6 +48,8 @@ jobs:
           path: |
             dist-desktop/*.zip
             dist-desktop/*.zip.sha256
+            dist-desktop/*-Setup.exe
+            dist-desktop/*-Setup.exe.sha256
           if-no-files-found: error
 
       - name: Attach portable package to the GitHub Release
@@ -54,11 +60,13 @@ jobs:
         run: |
           $tag = '${{ github.ref_name }}'
           $repository = '${{ github.repository }}'
-          $assets = @(Get-ChildItem -Path 'dist-desktop\*.zip', 'dist-desktop\*.zip.sha256' -File)
-          if ($assets.Count -ne 2) {
-            throw "Expected one ZIP and one SHA-256 file, found $($assets.Count)."
+          $base = "dist-desktop\LEKALO-Pattern-Studio-$($tag.Substring(1))-win-x64"
+          $assetPaths = @("$base.zip", "$base.zip.sha256", "$base-Setup.exe", "$base-Setup.exe.sha256")
+          foreach ($assetPath in $assetPaths) {
+            if (-not (Test-Path -LiteralPath $assetPath -PathType Leaf)) {
+              throw "Missing release asset: $assetPath"
+            }
           }
-          $assetPaths = @($assets.FullName)
 
           $headers = @{
             Authorization = "Bearer $env:GH_TOKEN"
@@ -84,13 +92,13 @@ jobs:
           }
 
           if (-not $releaseExists) {
-            & gh release create $tag --repo $repository --verify-tag --prerelease --generate-notes --title "ЛЕКАЛО $tag"
+            & gh release create $tag @assetPaths --repo $repository --verify-tag --prerelease --generate-notes --title "ЛЕКАЛО $tag"
             if ($LASTEXITCODE -ne 0) {
               throw "Could not create GitHub Release $tag."
             }
-          }
-
-          & gh release upload $tag @assetPaths --repo $repository
-          if ($LASTEXITCODE -ne 0) {
-            throw "Could not attach the portable package to GitHub Release $tag."
+          } else {
+            & gh release upload $tag @assetPaths --repo $repository
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not attach the Windows packages to GitHub Release $tag."
+            }
           }

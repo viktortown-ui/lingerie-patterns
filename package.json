@@ -1,11 +1,11 @@
 {
   "name": "lekalo-pattern-studio",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
-    "check": "node --check assets/js/main.js && node --test"
+    "test": "node --test tests/*.test.js",
+    "check": "node --check assets/js/main.js && npm test"
   },
   "license": "MIT"
 }

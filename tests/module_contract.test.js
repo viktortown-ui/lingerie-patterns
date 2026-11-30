@@ -21,6 +21,8 @@ const expectedFitRisk = {
   panties_thong_basic: "moderate",
   bralette_soft: "high",
   crop_top_basic: "high",
+  lounge_tank: "moderate",
+  elastic_skirt: "moderate",
 };
 
 modules.forEach((module) => {
