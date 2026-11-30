@@ -14,6 +14,7 @@ const slash = (value) => value.split(path.sep).join("/");
 const SERVICE_WORKER_BUILD_BY_APP_VERSION = new Map([
   ["1.3.1", "v22"],
   ["1.4.0", "v23"],
+  ["1.5.0", "v24"],
 ]);
 
 function importedModules(entryPath) {

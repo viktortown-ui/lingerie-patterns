@@ -3,7 +3,7 @@
 // while still offering an offline fallback.
 //
 // IMPORTANT: bump BUILD when you deploy a new release.
-const BUILD = "v23";
+const BUILD = "v24";
 const CACHE_NAME = `lingerie-patterns-${BUILD}`;
 const NETWORK_TIMEOUT_MS = Number.isSafeInteger(self.__LEKALO_QA_NETWORK_TIMEOUT_MS)
   && self.__LEKALO_QA_NETWORK_TIMEOUT_MS > 0
@@ -32,6 +32,9 @@ const CORE = [
   "./src/core/geometry/Units.js",
   "./src/core/grading/patternBatch.js",
   "./src/core/import/index.js",
+  "./src/core/import/fileFingerprint.js",
+  "./src/core/import/pdfLibrary.js",
+  "./src/core/import/staticDxf.js",
   "./src/core/import/staticPatternStore.js",
   "./src/core/import/staticPatternSvg.js",
   "./src/core/import/staticSvg.js",
@@ -40,6 +43,7 @@ const CORE = [
   "./src/core/pattern/PatternModule.js",
   "./src/core/pattern/registry.js",
   "./src/core/templates/builtInUnderwearTemplates.js",
+  "./src/core/templates/builtInStyles.js",
   "./src/core/templates/index.js",
   "./src/core/templates/templateModel.js",
   "./src/core/templates/templateStorage.js",
@@ -55,7 +59,13 @@ const CORE = [
   "./src/patterns/crop_top_basic/draft.js",
   "./src/patterns/crop_top_basic/module.js",
   "./src/patterns/crop_top_basic/schema.js",
+  "./src/patterns/elastic_skirt/draft.js",
+  "./src/patterns/elastic_skirt/module.js",
+  "./src/patterns/elastic_skirt/schema.js",
   "./src/patterns/index.js",
+  "./src/patterns/lounge_tank/draft.js",
+  "./src/patterns/lounge_tank/module.js",
+  "./src/patterns/lounge_tank/schema.js",
   "./src/patterns/panties_basic/draft.js",
   "./src/patterns/panties_basic/module.js",
   "./src/patterns/panties_basic/schema.js",
@@ -74,6 +84,7 @@ const CORE = [
   "./src/ui/components/LibraryHub.js",
   "./src/ui/components/MeasurementVerification.js",
   "./src/ui/components/PatternAdjuster.js",
+  "./src/ui/components/PdfLibrary.js",
   "./src/ui/components/Preview.js",
   "./src/ui/components/StaticImportDialog.js",
   "./src/ui/components/TemplateSaveDialog.js",

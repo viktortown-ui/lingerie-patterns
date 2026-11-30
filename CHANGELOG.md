@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 — 2026-12-01
+
+- Added a loose tank and elastic-waist skirt with independent measurements, styling controls and drafting checks.
+- Expanded the built-in catalog from 5 to 23 reusable styles and added a base filter.
+- Added local imports for compatible ASCII DXF R12 outlines and private PDF storage with original downloads.
+- Kept a current draft’s repeat measurements when applying a style to its unchanged measurements.
+- Added a per-user Windows installer and upgrade/uninstall smoke testing. Web/PWA and Windows share the 1.5.0 frontend; offline cache build is v24.
+
 ## 1.4.0 — 2026-09-13
 
 - Reworked the catalogue around fit risk: toile-ready lower-body bases are separated from the high-risk experimental bralette and crop-top lab.

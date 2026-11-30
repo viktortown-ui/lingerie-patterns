@@ -1,4 +1,5 @@
 import { createEl } from "../../core/utils/dom.js";
+import { EXPERIMENTAL_EXPORT_CODE, qualifyExportFilename, resolveExportSafety } from "../../core/export/exportSafety.js";
 import {
   resolveStaticViewport,
   serializeStaticPatternSvg,
@@ -77,6 +78,7 @@ function makePreview(geometry, language) {
 }
 
 export function StaticPattern({ pattern, language, onBack, onDelete, onNotice = () => {}, onThemeToggle, onLanguageToggle, onOpenHelp = () => {} }) {
+  const isExperimental = pattern.warnings?.includes(EXPERIMENTAL_EXPORT_CODE) === true;
   const page = createEl("div", { className: "static-pattern-page" });
   const header = createEl("header", { className: "app-header static-pattern-header" });
   const back = createEl("button", {
@@ -87,7 +89,7 @@ export function StaticPattern({ pattern, language, onBack, onDelete, onNotice = 
   back.addEventListener("click", onBack);
   const title = createEl("div", { className: "studio-title" });
   title.append(
-    createEl("span", { className: "eyebrow", text: copy(language, "ЛИЧНОЕ SVG-ЛЕКАЛО", "PERSONAL SVG PATTERN") }),
+    createEl("span", { className: "eyebrow", text: copy(language, "ЛИЧНОЕ ЛЕКАЛО", "PERSONAL PATTERN") }),
     createEl("h1", { text: pattern.name }),
   );
   const theme = createEl("button", {
@@ -146,13 +148,23 @@ export function StaticPattern({ pattern, language, onBack, onDelete, onNotice = 
 
   const warning = createEl("div", { className: "static-pattern-warning" });
   warning.append(
-    createEl("strong", { text: copy(language, "Перед раскроем", "Before cutting") }),
+    createEl("strong", {
+      text: isExperimental
+        ? copy(language, "Только для макета", "Toile only")
+        : copy(language, "Перед раскроем", "Before cutting"),
+    }),
     createEl("span", {
-      text: copy(
-        language,
-        "Проверьте известный контрольный отрезок и распечатайте пробную страницу при 100%. Импорт не подтверждает посадку и права на распространение.",
-        "Check a known calibration length and print a test page at 100%. Import does not validate fit or redistribution rights.",
-      ),
+      text: isExperimental
+        ? copy(
+          language,
+          "Исходная выкройка экспериментальная. Проверьте масштаб и посадку на пробном макете перед раскроем основной ткани.",
+          "The source pattern is experimental. Verify scale and fit on a toile before cutting the main fabric.",
+        )
+        : copy(
+          language,
+          "Проверьте известный контрольный отрезок и распечатайте пробную страницу при 100%. Импорт не подтверждает посадку и права на распространение.",
+          "Check a known calibration length and print a test page at 100%. Import does not validate fit or redistribution rights.",
+        ),
     }),
   );
   info.appendChild(warning);
@@ -166,10 +178,11 @@ export function StaticPattern({ pattern, language, onBack, onDelete, onNotice = 
   download.addEventListener("click", async () => {
     download.disabled = true;
     try {
-      const svg = serializeStaticPatternSvg(pattern.geometry, { title: pattern.name });
+      const svg = serializeStaticPatternSvg(pattern.geometry, { experimental: isExperimental });
+      const safety = resolveExportSafety({ moduleStatus: isExperimental ? "experimental" : null });
       await downloadBlob({
         blob: new Blob([svg], { type: "image/svg+xml" }),
-        filename: `${safeFilename(pattern.name)}-normalized.svg`,
+        filename: qualifyExportFilename(`${safeFilename(pattern.name)}-normalized.svg`, safety),
         mimeType: "image/svg+xml",
       });
     } catch (error) {

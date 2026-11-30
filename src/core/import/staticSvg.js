@@ -1,3 +1,6 @@
+import { EXPERIMENTAL_EXPORT_CODE } from "../export/exportSafety.js";
+import { sha256Hex } from "./fileFingerprint.js";
+
 export const MAX_STATIC_SVG_BYTES = 2 * 1024 * 1024;
 export const MAX_STATIC_SVG_ENTITIES = 1_000;
 export const MAX_STATIC_SVG_PATH_COMMANDS = 25_000;
@@ -88,20 +91,6 @@ function limitsFrom(options = {}) {
 
 function utf8Bytes(source) {
   return new TextEncoder().encode(source);
-}
-
-async function sha256Hex(bytes) {
-  if (globalThis.crypto?.subtle) {
-    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  }
-
-  if (globalThis.process?.versions?.node) {
-    const { createHash } = await import("node:crypto");
-    return createHash("sha256").update(bytes).digest("hex");
-  }
-
-  fail("hash-unavailable", "SHA-256 is not available in this runtime.");
 }
 
 function deepFreeze(value) {
@@ -1042,6 +1031,8 @@ async function importStaticSvgSource(source, options = {}, sourceBytes = null) {
   const bytes = assertSourceEnvelope(source, limits, sourceBytes);
   const pattern = parseStaticSvg(source, limits);
   const digest = await sha256Hex(bytes);
+  if (digest === null) fail("hash-unavailable", "SHA-256 is not available in this runtime.");
+  const experimental = source.includes(`<!-- LEKALO_EXPORT_WARNING_CODE=${EXPERIMENTAL_EXPORT_CODE} -->`);
   return deepFreeze({
     ...pattern,
     source: {
@@ -1049,6 +1040,7 @@ async function importStaticSvgSource(source, options = {}, sourceBytes = null) {
       byteLength: bytes.byteLength,
       sha256: digest,
       hash: { algorithm: "SHA-256", value: digest },
+      ...(experimental ? { experimental } : {}),
     },
   });
 }

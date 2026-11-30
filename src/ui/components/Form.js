@@ -12,6 +12,18 @@ function displayError(error) {
 
 function measurementGuide(bodyRegion = "lower", schemaId = "") {
   const guide = createEl("div", { className: "measurement-guide" });
+  if (bodyRegion === "lounge-tank" || bodyRegion === "elastic-skirt") {
+    const isSkirt = bodyRegion === "elastic-skirt";
+    const instructions = createEl("div", { className: "measurement-guide-copy" });
+    instructions.append(
+      createEl("strong", { text: copy("Как снять мерки", "Taking measurements") }),
+      createEl("span", { text: isSkirt
+        ? copy("Отметьте талию лентой. Обхват бёдер снимайте по самой широкой линии, а длину — от талии до желаемого низа.", "Mark your waist with tape. Measure the hips at their widest point and the length from the waist to the desired hem.")
+        : copy("Держите сантиметр горизонтально по груди и линии низа. Для горловины измерьте обхват головы через лоб и затылок.", "Keep the tape level at the bust and hem. Measure around the forehead and back of the head for the neckline.") }),
+    );
+    guide.append(instructions);
+    return guide;
+  }
   if (schemaId === "bralette_soft") {
     guide.innerHTML = `
     <div class="measurement-figure" aria-hidden="true">

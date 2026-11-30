@@ -1,4 +1,15 @@
 const SUPPORTED_ENTITY_TYPES = new Set(["POLYLINE", "VERTEX", "SEQEND", "LINE", "POINT", "TEXT"]);
+const STATIC_ENTITY_FIELDS = {
+  POLYLINE: new Set([8, 10, 20, 30, 66, 70, 1000, 1001, 999]),
+  VERTEX: new Set([8, 10, 20, 30, 42, 70, 999]),
+  SEQEND: new Set([8, 999]),
+  LINE: new Set([8, 10, 20, 30, 11, 21, 31, 1000, 1001, 999]),
+  POINT: new Set([8, 10, 20, 30, 1000, 1001, 999]),
+  TEXT: new Set([1, 8, 10, 20, 30, 40, 1000, 1001, 999]),
+};
+const STATIC_NUMERIC_FIELDS = new Set([10, 11, 20, 21, 30, 31, 40, 42, 66, 70]);
+const STATIC_SECTIONS = ["HEADER", "TABLES", "BLOCKS", "ENTITIES"];
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u;
 
 export class DxfParseError extends Error {
   constructor(message, line = null) {
@@ -208,7 +219,7 @@ function parseEntities(records, layerNames) {
 }
 
 function parseHeader(records) {
-  const header = {};
+  const header = Object.create(null);
   let inHeader = false;
   records.forEach((record) => {
     if (record.type === "SECTION" && firstValue(record.pairs, 2) === "HEADER") {
@@ -241,6 +252,73 @@ function parseHeader(records) {
   return header;
 }
 
+function validateStaticEntity(record) {
+  const fields = STATIC_ENTITY_FIELDS[record.type];
+  if (!SUPPORTED_ENTITY_TYPES.has(record.type)) {
+    throw new DxfParseError(`Unsupported entity type: ${record.type}.`, record.line);
+  }
+  const seen = new Set();
+  for (const pair of record.pairs) {
+    if (!fields.has(pair.code) || (seen.has(pair.code) && pair.code !== 1000 && pair.code !== 999)) {
+      throw new DxfParseError("Unsupported or repeated entity field.", pair.line);
+    }
+    if (STATIC_NUMERIC_FIELDS.has(pair.code) && !DECIMAL.test(pair.value)) {
+      throw new DxfParseError("Entity coordinate or flag is malformed.", pair.line);
+    }
+    seen.add(pair.code);
+  }
+  if (Number(firstValue(record.pairs, 30) ?? 0) !== 0 || Number(firstValue(record.pairs, 31) ?? 0) !== 0) {
+    throw new DxfParseError("Only planar DXF geometry is supported.", record.line);
+  }
+  if (record.type === "POLYLINE") {
+    if (Number(firstValue(record.pairs, 70)) !== 1 || Number(firstValue(record.pairs, 66)) !== 1
+      || Number(firstValue(record.pairs, 10) ?? 0) !== 0 || Number(firstValue(record.pairs, 20) ?? 0) !== 0) {
+      throw new DxfParseError("Only simple closed 2D POLYLINE entities are supported.", record.line);
+    }
+  }
+  if (record.type === "VERTEX"
+    && (Number(firstValue(record.pairs, 42) ?? 0) !== 0 || Number(firstValue(record.pairs, 70) ?? 0) !== 0)) {
+    throw new DxfParseError("Bulge arcs and fitted vertices are unsupported.", record.line);
+  }
+}
+
+function validateStaticDocument(records) {
+  let section = null;
+  let nextSection = 0;
+  for (const [index, record] of records.entries()) {
+    if (record.type === "SECTION") {
+      const name = firstValue(record.pairs, 2);
+      if (section !== null || !name || name !== STATIC_SECTIONS[nextSection]) {
+        throw new DxfParseError("Expected the LEKALO R12 section layout.", record.line);
+      }
+      if (name === "HEADER") {
+        const variables = values(record.pairs, 9);
+        if (new Set(variables).size !== variables.length) {
+          throw new DxfParseError("Repeated DXF header variable.", record.line);
+        }
+      } else if (record.pairs.some((pair) => ![2, 999].includes(pair.code))) {
+        throw new DxfParseError("Unexpected data at the start of a DXF section.", record.line);
+      }
+      section = name;
+      nextSection += 1;
+    } else if (record.type === "ENDSEC" && section !== null) {
+      if (record.pairs.some((pair) => pair.code !== 999)) {
+        throw new DxfParseError("Unexpected data at the end of a DXF section.", record.line);
+      }
+      section = null;
+    } else if (section === "ENTITIES") {
+      validateStaticEntity(record);
+    } else if (section === "TABLES") {
+      if (!["TABLE", "ENDTAB", "LTYPE", "LAYER", "APPID"].includes(record.type)) {
+        throw new DxfParseError("Unsupported DXF table record.", record.line);
+      }
+    } else if (record.type !== "EOF" || index !== records.length - 1 || section !== null
+      || nextSection !== STATIC_SECTIONS.length || record.pairs.length) {
+      throw new DxfParseError("Unexpected record or missing DXF section.", record.line);
+    }
+  }
+}
+
 /**
  * Strict parser for the deliberately small ASCII-DXF subset emitted by dxfExport.js.
  * It is also used as an internal round-trip gate before an export is returned.
@@ -250,7 +328,15 @@ export function parseAsciiDxf(text, options = {}) {
   const records = splitRecords(pairs);
   if (records[0]?.type !== "SECTION") throw new DxfParseError("DXF must begin with SECTION.", records[0]?.line);
   if (records.at(-1)?.type !== "EOF") throw new DxfParseError("DXF must end with EOF.", records.at(-1)?.line);
+  if (options.forStaticImport) validateStaticDocument(records);
   const header = parseHeader(records);
+  if (options.forStaticImport) {
+    const versionValues = values(header.$ACADVER ?? [], 1);
+    const unitValues = values(header.$INSUNITS ?? [], 70);
+    if (versionValues.length !== 1 || unitValues.length !== 1 || !/^[145]$/u.test(unitValues[0])) {
+      throw new DxfParseError("Missing, unsupported or repeated DXF version or unit declaration.");
+    }
+  }
   const layers = parseLayerTable(records);
   if (!layers.length) throw new DxfParseError("DXF has no layer table.");
   const layerNames = new Set(layers.map((layer) => layer.name));

@@ -39,6 +39,16 @@ function modelArt(moduleId) {
         <path class="art-line" d="M38 52c38 14 79 21 122 21s84-7 122-21M63 120c31-8 57-2 76 18 9 10 16 23 21 39 5-16 12-29 21-39 19-20 45-26 76-18"/>
         <path class="art-dash" d="M160 73v104"/>
       </svg>`,
+    lounge_tank: `<svg viewBox="0 0 320 210" aria-hidden="true">
+        <path class="art-fill" d="M92 27l33-6c8 38 62 38 70 0l33 6c-4 30 3 55 18 70l14 81c-55 19-145 19-200 0l14-81c15-15 22-40 18-70Z"/>
+        <path class="art-line" d="M63 164c60 18 134 18 194 0M125 21c8 38 62 38 70 0"/>
+        <path class="art-dash" d="M160 52v134"/>
+      </svg>`,
+    elastic_skirt: `<svg viewBox="0 0 320 210" aria-hidden="true">
+        <path class="art-fill" d="M92 33h136l37 143c-66 16-144 16-210 0L92 33Z"/>
+        <path class="art-line" d="M87 52h146M59 161c66 16 136 16 202 0"/>
+        <path class="art-dash" d="M120 59l-15 113m55-113v119m40-119 15 113"/>
+      </svg>`,
   };
   art.innerHTML = drawings[moduleId] || drawings.panties_basic;
   return art;
@@ -130,7 +140,7 @@ export function Home({
   onExportTemplate = () => {},
   onDeleteTemplate = () => {},
   onImportTemplate = async () => {},
-  onImportSvg = async () => {},
+  onImportVector = async () => {},
   onOpenStatic = () => {},
   onDeleteStatic = () => {},
   onOpenHelp = () => {},
@@ -175,6 +185,11 @@ export function Home({
     copy(language, "SVG + PDF + DXF с честным статусом", "SVG + PDF + honestly qualified DXF"),
   ].forEach((text) => promises.appendChild(createEl("span", { text })));
   heroCopy.append(promises);
+  heroCopy.append(createEl("a", {
+    className: "secondary-button compact-button",
+    text: copy(language, "Фасоны и свои файлы", "Styles and personal files"),
+    attrs: { href: "#pattern-library" },
+  }));
 
   const journey = createEl("div", { className: "journey-card" });
   journey.appendChild(createEl("div", { className: "journey-title", text: copy(language, "От мерки до печати", "From tape to print") }));
@@ -196,7 +211,7 @@ export function Home({
   const catalogHead = createEl("div", { className: "section-heading" });
   catalogHead.append(
     createEl("div", { className: "eyebrow", text: copy(language, "БИБЛИОТЕКА ОСНОВ", "PATTERN LIBRARY") }),
-    createEl("h2", { text: copy(language, "Бельё и эластичные топы по меркам", "Custom lingerie and stretch tops") }),
+    createEl("h2", { text: copy(language, "Бельё и одежда по меркам", "Custom lingerie and clothing") }),
     createEl("p", {
       text: copy(
         language,
@@ -212,8 +227,8 @@ export function Home({
       title: copy(language, "Для первого пробного образца", "Start with these toile bases"),
       description: copy(
         language,
-        "Более терпимые основы для эластичных материалов. Они всё равно требуют точных мерок и примерки.",
-        "More forgiving bases for stretch fabrics. Accurate measurements and a fitting are still required.",
+        "Слипы, стринги, танга и юбка на резинке. Для каждой основы проверьте мерки и посадку на макете.",
+        "Briefs, thongs, tangas and an elastic-waist skirt. Check measurements and fit on a toile for each base.",
       ),
       modules: visibleModules.filter((module) => module.status === "ready-for-toile"),
     },
@@ -222,8 +237,8 @@ export function Home({
       title: copy(language, "Экспериментальная лаборатория", "Experimental lab"),
       description: copy(
         language,
-        "Прилегающие верхние основы с повышенным риском. Используйте только для макета; файлы нельзя считать производственно проверенными.",
-        "Close-fitting upper-body bases with higher risk. Use them for toiles only; files are not production-validated.",
+        "Топы и бралетт для пробных образцов. Проверьте посадку на макете из ткани с похожими свойствами.",
+        "Tops and a bralette for toiles. Check fit with a test garment in fabric with similar properties.",
       ),
       modules: visibleModules.filter((module) => module.status !== "ready-for-toile"),
     },
@@ -253,7 +268,7 @@ export function Home({
     onExportTemplate,
     onDeleteTemplate,
     onImportTemplate,
-    onImportSvg,
+    onImportVector,
     onOpenStatic,
     onDeleteStatic,
     onOpenHelp,

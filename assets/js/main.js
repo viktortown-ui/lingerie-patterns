@@ -1,8 +1,8 @@
 import { getModule, getModules, registerModule } from "../../src/core/pattern/registry.js";
 import { moduleAcceptsDraftVersion } from "../../src/core/pattern/PatternModule.js";
 import { APP_VERSION } from "../../src/core/app/version.js";
+import { EXPERIMENTAL_EXPORT_CODE } from "../../src/core/export/exportSafety.js";
 import {
-  BUILT_IN_UNDERWEAR_TEMPLATES,
   exportTemplateJson,
   importTemplateJson,
   MAX_TEMPLATE_JSON_BYTES,
@@ -12,7 +12,8 @@ import {
   TemplateStorage,
   TemplateValidationError,
 } from "../../src/core/templates/index.js";
-import { readStaticSvgFile, StaticSvgImportError } from "../../src/core/import/index.js";
+import { BUILT_IN_STYLES } from "../../src/core/templates/builtInStyles.js";
+import { readStaticDxfFile, readStaticSvgFile, StaticDxfImportError, StaticSvgImportError } from "../../src/core/import/index.js";
 import {
   createStaticPatternRepository,
   StaticPatternStorageError,
@@ -260,7 +261,7 @@ function persistTemplate(template, options) {
 
 function nextTemplateId() {
   const occupied = new Set([
-    ...BUILT_IN_UNDERWEAR_TEMPLATES.map((template) => template.id),
+    ...BUILT_IN_STYLES.map((template) => template.id),
     ...userTemplates.map((template) => template.id),
   ]);
   let id;
@@ -331,6 +332,10 @@ function applyTemplate(template) {
         : null,
       options: settings.options,
       adjustments: settings.adjustments,
+      ...(stored?.moduleVersion === module.version
+        && module.schema.fields.every((field) => Object.hasOwn(stored.measurements || {}, field.key))
+        ? { measurementVerification: stored.measurementVerification }
+        : {}),
       paperSize: stored?.paperSize || state.paperSize || "A4",
       preview: stored?.preview || { scaleLabels: true, seamHighlight: false, editPoints: false },
     };
@@ -362,7 +367,7 @@ async function importUserTemplate(file) {
       throw new TemplateValidationError("json-too-large", "templateJson", "Template file is too large.");
     }
     const template = importTemplateJson(await file.text(), getModule);
-    if (BUILT_IN_UNDERWEAR_TEMPLATES.some((item) => item.id === template.id)) {
+    if (BUILT_IN_STYLES.some((item) => item.id === template.id)) {
       throw new TemplateValidationError("built-in-id-conflict", "template.id", "A built-in template uses this id.");
     }
     refreshUserTemplates();
@@ -450,8 +455,8 @@ async function synchronizeStaticLibrary() {
       renderHome({ resetScroll: false });
       showNotice(copy(
         state.language,
-        "Это SVG-лекало удалено в другой вкладке.",
-        "This SVG pattern was removed in another tab.",
+        "Это лекало удалено в другой вкладке.",
+        "This pattern was removed in another tab.",
       ));
       return;
     }
@@ -464,8 +469,8 @@ async function synchronizeStaticLibrary() {
         renderHome({ resetScroll: false });
         showNotice(copy(
           state.language,
-          "Это SVG-лекало удалено в другой вкладке.",
-          "This SVG pattern was removed in another tab.",
+          "Это лекало удалено в другой вкладке.",
+          "This pattern was removed in another tab.",
         ));
       }
     }
@@ -545,9 +550,12 @@ function ensureStaticImportDialog() {
               license: metadata.license,
             },
             calibration: geometry.calibration,
-            warnings: geometry.calibration?.requiresCalibration
-              ? ["Scale is not confirmed. Verify a known length before cutting."]
-              : [],
+            warnings: [
+              ...(geometry.calibration?.requiresCalibration
+                ? ["Scale is not confirmed. Verify a known length before cutting."]
+                : []),
+              ...(geometry.source?.experimental === true ? [EXPERIMENTAL_EXPORT_CODE] : []),
+            ],
             geometry,
           });
         } catch (error) {
@@ -556,8 +564,8 @@ function ensureStaticImportDialog() {
         await refreshStaticPatterns({ rerender: true });
         if (result.persistent) announceStaticLibraryChange();
         showNotice(result.persistent
-          ? copy(state.language, "SVG безопасно добавлен в личную библиотеку.", "SVG safely added to your personal library.")
-          : copy(state.language, "SVG открыт временно: постоянное хранилище недоступно.", "SVG is available temporarily because persistent storage is unavailable."), 5600);
+          ? copy(state.language, "Лекало добавлено в личную библиотеку.", "Pattern added to your personal library.")
+          : copy(state.language, "Лекало открыто на время сеанса: постоянное хранилище недоступно.", "The pattern is available for this session because persistent storage is unavailable."), 5600);
       },
     });
     staticImportDialogLanguage = state.language;
@@ -569,18 +577,31 @@ async function importStaticPattern(file) {
   const requestId = ++staticImportRequest;
   const startedOnHome = currentRoute.screen === "home";
   try {
-    const geometry = await readStaticSvgFile(file);
+    const extension = file?.name?.split(".").at(-1)?.toLowerCase();
+    if (extension !== "svg" && extension !== "dxf") {
+      showNotice(copy(state.language, "Выберите файл SVG или совместимый DXF.", "Choose an SVG or supported DXF file."));
+      return;
+    }
+    const geometry = extension === "dxf" ? await readStaticDxfFile(file) : await readStaticSvgFile(file);
     if (requestId !== staticImportRequest || !startedOnHome || currentRoute.screen !== "home") return;
     if (!ensureStaticImportDialog().open({ file, geometry })) {
       showNotice(copy(
         state.language,
-        "Сначала завершите уже открытый импорт SVG.",
-        "Finish the currently open SVG import first.",
+        "Сначала завершите открытый импорт лекала.",
+        "Finish the currently open pattern import first.",
       ));
     }
   } catch (error) {
     if (requestId !== staticImportRequest) return;
-    showNotice(staticSvgErrorMessage(error), 7000);
+    const language = state.language;
+    if (error instanceof StaticDxfImportError) {
+      const tooLarge = error.code === "file-too-large" || error.code === "too-complex";
+      showNotice(tooLarge
+        ? copy(language, "DXF слишком большой или сложный для импорта.", "The DXF is too large or complex to import.")
+        : copy(language, "DXF не удалось импортировать. Поддерживается формат ASCII DXF R12, который экспортирует ЛЕКАЛО.", "Could not import the DXF. This importer supports LEKALO's ASCII DXF R12 export format."), 7000);
+    } else {
+      showNotice(staticSvgErrorMessage(error), 7000);
+    }
   }
 }
 
@@ -597,7 +618,7 @@ async function removeStaticPattern(id) {
         && currentRoute.screen === "static" && currentRoute.staticPatternId === id)) {
       renderHome({ resetScroll: false });
     }
-    showNotice(copy(state.language, "SVG-лекало удалено из личной библиотеки.", "SVG pattern removed from your personal library."));
+    showNotice(copy(state.language, "Лекало удалено из личной библиотеки.", "Pattern removed from your personal library."));
   } catch (error) {
     showNotice(staticStorageErrorMessage(error), 6000);
   }
@@ -614,7 +635,7 @@ function renderHome({ resetScroll = true, preserveStaticRoute = false } = {}) {
   mountView(Home({
     modules: getModules(),
     language: state.language,
-    builtInTemplates: BUILT_IN_UNDERWEAR_TEMPLATES,
+    builtInTemplates: BUILT_IN_STYLES,
     userTemplates,
     staticPatterns,
     staticLoading,
@@ -626,7 +647,7 @@ function renderHome({ resetScroll = true, preserveStaticRoute = false } = {}) {
     onExportTemplate: exportUserTemplate,
     onDeleteTemplate: removeUserTemplate,
     onImportTemplate: importUserTemplate,
-    onImportSvg: importStaticPattern,
+    onImportVector: importStaticPattern,
     onOpenStatic: (pattern) => openStaticPattern(pattern.id),
     onDeleteStatic: removeStaticPattern,
     onOpenHelp: openHelp,
@@ -696,7 +717,7 @@ async function openStaticPattern(patternId) {
     if (!pattern) {
       writeStaticRoute();
       renderHome({ resetScroll: false });
-      showNotice(copy(state.language, "SVG-лекало не найдено.", "SVG pattern not found."));
+      showNotice(copy(state.language, "Лекало не найдено.", "Pattern not found."));
       return;
     }
     renderStaticPattern(pattern);
@@ -715,7 +736,7 @@ async function openStaticPattern(patternId) {
 function renderStaticPattern(pattern) {
   if (!pattern) {
     renderHome();
-    showNotice(copy(state.language, "SVG-лекало не найдено.", "SVG pattern not found."));
+    showNotice(copy(state.language, "Лекало не найдено.", "Pattern not found."));
     return;
   }
   staticOpenRequest += 1;

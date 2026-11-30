@@ -25,6 +25,9 @@ function suggestedIncrement(key) {
     backWaistLength: 0.5,
     bustHeight: 0.5,
     bustPointDistance: 0.5,
+    hemBodyGirth: 4,
+    finishedLength: 0,
+    headGirth: 0,
   };
   return exact[key] ?? 0.5;
 }

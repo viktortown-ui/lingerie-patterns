@@ -1,5 +1,6 @@
 import { createEl } from "../../core/utils/dom.js";
 import { resolveText } from "../i18n/i18n.js";
+import { PdfLibrary } from "./PdfLibrary.js";
 
 const copy = (language, ru, en) => (language === "ru" ? ru : en);
 
@@ -56,10 +57,11 @@ function presetCard({ template, modules, language, personal, onOpen, onExport, o
 }
 
 function staticCard({ pattern, language, onOpen, onDelete }) {
+  const format = /\.dxf$/iu.test(pattern.source?.fileName || "") ? "DXF" : "SVG";
   const card = createEl("article", { className: "static-library-card" });
   const art = createEl("div", { className: "static-library-art" });
   art.append(
-    createEl("span", { className: "static-file-mark", text: "SVG" }),
+    createEl("span", { className: "static-file-mark", text: format }),
     createEl("span", {
       className: "static-entity-count",
       text: copy(
@@ -73,7 +75,7 @@ function staticCard({ pattern, language, onOpen, onDelete }) {
   content.append(
     badge(copy(language, "Личное • не проверено", "Personal • unverified"), "is-warning"),
     createEl("h3", { text: pattern.name }),
-    createEl("p", { text: pattern.description || pattern.source?.fileName || "SVG" }),
+    createEl("p", { text: pattern.description || pattern.source?.fileName || format }),
   );
   const actions = createEl("div", { className: "preset-card-actions" });
   const open = createEl("button", {
@@ -88,7 +90,7 @@ function staticCard({ pattern, language, onOpen, onDelete }) {
     attrs: { type: "button" },
   });
   remove.addEventListener("click", () => {
-    if (window.confirm(copy(language, "Удалить это SVG-лекало?", "Delete this SVG pattern?"))) onDelete(pattern.id);
+    if (window.confirm(copy(language, "Удалить это лекало?", "Delete this pattern?"))) onDelete(pattern.id);
   });
   actions.append(open, remove);
   card.append(art, content, actions);
@@ -124,12 +126,13 @@ export function LibraryHub({
   onExportTemplate,
   onDeleteTemplate,
   onImportTemplate,
-  onImportSvg,
+  onImportVector,
   onOpenStatic,
   onDeleteStatic,
   onOpenHelp = () => {},
 }) {
   const section = createEl("section", { className: "library-hub" });
+  section.id = "pattern-library";
   const headingRow = createEl("div", { className: "library-heading-row" });
   const heading = createEl("div", { className: "section-heading" });
   heading.append(
@@ -160,26 +163,49 @@ export function LibraryHub({
       onFile: onImportTemplate,
     }),
     fileAction({
-      text: copy(language, "+ Добавить SVG", "+ Add SVG"),
-      accept: "image/svg+xml,.svg",
-      onFile: onImportSvg,
+      text: copy(language, "Добавить SVG / DXF", "Add SVG / DXF"),
+      accept: ".svg,image/svg+xml,.dxf",
+      onFile: onImportVector,
     }),
   );
   headingRow.append(heading, importActions);
 
   const builtInTitle = createEl("div", { className: "library-subheading" });
   builtInTitle.append(
-    createEl("h3", { text: copy(language, "Готовые фасоны белья", "Ready-made underwear styles") }),
+    createEl("h3", { text: copy(language, "Готовые фасоны", "Ready-made styles") }),
     createEl("span", { text: copy(language, `${builtInTemplates.length} готовых наборов настроек`, `${builtInTemplates.length} ready-made setting packs`) }),
   );
   const builtInGrid = createEl("div", { className: "preset-grid" });
-  builtInTemplates.forEach((template) => builtInGrid.appendChild(presetCard({
-    template,
-    modules,
-    language,
-    personal: false,
-    onOpen: onOpenTemplate,
-  })));
+  const filterLabel = createEl("label", { className: "style-filter" });
+  const filter = createEl("select");
+  filterLabel.append(createEl("span", { text: copy(language, "Основа фасона", "Pattern base") }), filter);
+  filter.append(createEl("option", { text: copy(language, "Все основы", "All bases"), attrs: { value: "" } }));
+  for (const module of modules.filter((item) => builtInTemplates.some((template) => template.moduleId === item.id))) {
+    filter.append(createEl("option", { text: moduleName(modules, module.id), attrs: { value: module.id } }));
+  }
+  const more = createEl("button", {
+    className: "secondary-button style-more",
+    attrs: { type: "button" },
+  });
+  let visibleCount = 8;
+  const renderStyles = () => {
+    const matches = filter.value
+      ? builtInTemplates.filter((item) => item.moduleId === filter.value)
+      : builtInTemplates;
+    builtInGrid.replaceChildren(...matches.slice(0, visibleCount).map((template) => presetCard({
+      template, modules, language, personal: false, onOpen: onOpenTemplate,
+    })));
+    more.hidden = matches.length <= visibleCount;
+    more.textContent = copy(language, "Показать ещё фасоны", "Show more styles");
+  };
+  filter.addEventListener("change", () => { visibleCount = 8; renderStyles(); });
+  more.addEventListener("click", () => {
+    const firstNew = visibleCount;
+    visibleCount += 8;
+    renderStyles();
+    builtInGrid.children[firstNew]?.querySelector("button")?.focus();
+  });
+  renderStyles();
 
   const personalTitle = createEl("div", { className: "library-subheading personal-library-heading" });
   personalTitle.append(
@@ -211,8 +237,8 @@ export function LibraryHub({
         ? copy(language, "Загружаем личную библиотеку…", "Loading your personal library…")
         : copy(
             language,
-            "Здесь появятся ваши варианты фасона и безопасно импортированные SVG. Начните с готовой основы выше.",
-            "Your style variants and safely imported SVG files will appear here. Start with a base above.",
+            "Здесь появятся ваши фасоны и загруженные SVG / DXF.",
+            "Your styles and imported SVG / DXF files will appear here.",
           ),
     }));
   }
@@ -222,12 +248,12 @@ export function LibraryHub({
     createEl("p", {
       text: copy(
         language,
-        "Файлы не отправляются в интернет. SVG разбирается локально, исходная разметка отбрасывается, а неподдерживаемые элементы блокируют импорт.",
-        "Files are not uploaded. SVG is parsed locally, original markup is discarded, and unsupported elements block the import.",
+        "Файлы остаются на устройстве. SVG и поддерживаемые DXF превращаются в статические контуры. PDF хранится целиком.",
+        "Files stay on your device. SVG and supported DXF files become static outlines. PDFs are kept intact.",
       ),
     }),
   );
 
-  section.append(headingRow, builtInTitle, builtInGrid, personalTitle, personalGrid, privacy);
+  section.append(headingRow, builtInTitle, filterLabel, builtInGrid, more, personalTitle, personalGrid, PdfLibrary(language), privacy);
   return section;
 }
